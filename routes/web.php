@@ -73,48 +73,99 @@ Route::middleware('auth')->group(function () {
     Route::post('/email/verification-notification', [VerificationController::class, 'send'])->name('verification.send');
 
     // ============================================
-    // STUDENT ROUTES
+    // STUDENT ROUTES (Update bagian student)
     // ============================================
     Route::middleware(['role:student'])->prefix('student')->name('student.')->group(function () {
-        // Track selection (harus sebelum middleware track.selected)
+        // Track selection
         Route::get('/track/select', [TrackController::class, 'select'])->name('track.select');
         Route::post('/track/select', [TrackController::class, 'store'])->name('track.store');
 
-        // Protected routes (wajib sudah pilih track)
+        // Protected routes
         Route::middleware('track.selected')->group(function () {
-            Route::get('/dashboard', function () {
-                return view('student.dashboard');
-            })->name('dashboard');
+            // Dashboard
+            Route::get('/dashboard', [App\Http\Controllers\Student\DashboardController::class, 'index'])->name('dashboard');
 
-            // Tambahkan route student lainnya di sini
-            Route::get('/courses', function () {
-                return view('student.courses');
-            })->name('courses');
+            // Courses
+            Route::get('/courses', [App\Http\Controllers\Student\CourseController::class, 'index'])->name('courses.index');
+            Route::get('/courses/my-courses', [App\Http\Controllers\Student\CourseController::class, 'myCourses'])->name('courses.my');
+            Route::get('/courses/{course:slug}', [App\Http\Controllers\Student\CourseController::class, 'show'])->name('courses.show');
+            Route::post('/courses/{course}/enroll', [App\Http\Controllers\Student\CourseController::class, 'enroll'])->name('courses.enroll');
 
-            Route::get('/certificates', function () {
-                return view('student.certificates');
-            })->name('certificates');
+            // Lessons
+            Route::get('/courses/{course}/lessons/{lesson}', [App\Http\Controllers\Student\LessonController::class, 'show'])->name('lessons.show');
+            Route::post('/courses/{course}/lessons/{lesson}/complete', [App\Http\Controllers\Student\LessonController::class, 'complete'])->name('lessons.complete');
+
+            // Quizzes
+            Route::get('/courses/{course}/lessons/{lesson}/quiz', [App\Http\Controllers\Student\QuizController::class, 'show'])->name('quizzes.show');
+            Route::get('/courses/{course}/lessons/{lesson}/quiz/start', [App\Http\Controllers\Student\QuizController::class, 'start'])->name('quizzes.start');
+            Route::post('/courses/{course}/lessons/{lesson}/quiz/{attempt}/submit', [App\Http\Controllers\Student\QuizController::class, 'submit'])->name('quizzes.submit');
+            Route::get('/courses/{course}/lessons/{lesson}/quiz/{attempt}/result', [App\Http\Controllers\Student\QuizController::class, 'result'])->name('quizzes.result');
+
+            // Certificates
+            Route::get('/certificates', [App\Http\Controllers\Student\CertificateController::class, 'index'])->name('certificates.index');
+            Route::get('/certificates/{certificate}', [App\Http\Controllers\Student\CertificateController::class, 'show'])->name('certificates.show');
+            Route::get('/certificates/{certificate}/download', [App\Http\Controllers\Student\CertificateController::class, 'download'])->name('certificates.download');
+            Route::get('/certificates/verify', [App\Http\Controllers\Student\CertificateController::class, 'verify'])->name('certificates.verify');
+
+            // Discussions
+            Route::get('/courses/{course}/discussions', [App\Http\Controllers\Student\DiscussionController::class, 'index'])->name('discussions.index');
+            Route::get('/courses/{course}/discussions/create', [App\Http\Controllers\Student\DiscussionController::class, 'create'])->name('discussions.create');
+            Route::post('/courses/{course}/discussions', [App\Http\Controllers\Student\DiscussionController::class, 'store'])->name('discussions.store');
+            Route::get('/courses/{course}/discussions/{discussion}', [App\Http\Controllers\Student\DiscussionController::class, 'show'])->name('discussions.show');
+            Route::post('/courses/{course}/discussions/{discussion}/reply', [App\Http\Controllers\Student\DiscussionController::class, 'reply'])->name('discussions.reply');
+            Route::post('/courses/{course}/discussions/{discussion}/vote', [App\Http\Controllers\Student\DiscussionController::class, 'vote'])->name('discussions.vote');
         });
     });
 
-    // Alternative track selection route (untuk redirect)
-    Route::middleware(['role:student'])->get('/select-track', [TrackController::class, 'select'])->name('track.select');
-
     // ============================================
-    // INSTRUCTOR ROUTES
+    // INSTRUCTOR ROUTES (Update dengan fitur baru)
     // ============================================
     Route::middleware('role:instructor')->prefix('instructor')->name('instructor.')->group(function () {
-        Route::get('/dashboard', function () {
-            return view('instructor.dashboard');
-        })->name('dashboard');
+        // Dashboard
+        Route::get('/dashboard', [App\Http\Controllers\Instructor\AnalyticsController::class, 'index'])->name('dashboard');
 
-        Route::get('/courses', function () {
-            return view('instructor.courses');
-        })->name('courses');
+        // Course Management
+        Route::get('/courses', [App\Http\Controllers\Instructor\ManageCourseController::class, 'index'])->name('courses.index');
+        Route::get('/courses/create', [App\Http\Controllers\Instructor\ManageCourseController::class, 'create'])->name('courses.create');
+        Route::post('/courses', [App\Http\Controllers\Instructor\ManageCourseController::class, 'store'])->name('courses.store');
+        Route::get('/courses/{course}', [App\Http\Controllers\Instructor\ManageCourseController::class, 'manage'])->name('courses.manage');
+        Route::get('/courses/{course}/edit', [App\Http\Controllers\Instructor\ManageCourseController::class, 'edit'])->name('courses.edit');
+        Route::put('/courses/{course}', [App\Http\Controllers\Instructor\ManageCourseController::class, 'update'])->name('courses.update');
+        Route::delete('/courses/{course}', [App\Http\Controllers\Instructor\ManageCourseController::class, 'destroy'])->name('courses.destroy');
+        Route::post('/courses/{course}/publish', [App\Http\Controllers\Instructor\ManageCourseController::class, 'publish'])->name('courses.publish');
+        Route::post('/courses/{course}/unpublish', [App\Http\Controllers\Instructor\ManageCourseController::class, 'unpublish'])->name('courses.unpublish');
 
-        Route::get('/students', function () {
-            return view('instructor.students');
-        })->name('students');
+        // Section Management
+        Route::post('/courses/{course}/sections', [App\Http\Controllers\Instructor\ManageSectionController::class, 'store'])->name('sections.store');
+        Route::put('/courses/{course}/sections/{section}', [App\Http\Controllers\Instructor\ManageSectionController::class, 'update'])->name('sections.update');
+        Route::delete('/courses/{course}/sections/{section}', [App\Http\Controllers\Instructor\ManageSectionController::class, 'destroy'])->name('sections.destroy');
+        Route::post('/courses/{course}/sections/reorder', [App\Http\Controllers\Instructor\ManageSectionController::class, 'reorder'])->name('sections.reorder');
+
+        // Lesson Management
+        Route::get('/courses/{course}/lessons/create', [App\Http\Controllers\Instructor\ManageLessonController::class, 'create'])->name('lessons.create');
+        Route::post('/courses/{course}/lessons', [App\Http\Controllers\Instructor\ManageLessonController::class, 'store'])->name('lessons.store');
+        Route::get('/courses/{course}/lessons/{lesson}/edit', [App\Http\Controllers\Instructor\ManageLessonController::class, 'edit'])->name('lessons.edit');
+        Route::put('/courses/{course}/lessons/{lesson}', [App\Http\Controllers\Instructor\ManageLessonController::class, 'update'])->name('lessons.update');
+        Route::delete('/courses/{course}/lessons/{lesson}', [App\Http\Controllers\Instructor\ManageLessonController::class, 'destroy'])->name('lessons.destroy');
+        Route::post('/courses/{course}/lessons/reorder', [App\Http\Controllers\Instructor\ManageLessonController::class, 'reorder'])->name('lessons.reorder');
+        Route::post('/courses/{course}/lessons/{lesson}/move', [App\Http\Controllers\Instructor\ManageLessonController::class, 'move'])->name('lessons.move');
+
+        // Quiz Management
+        Route::get('/courses/{course}/lessons/{lesson}/quiz', [App\Http\Controllers\Instructor\ManageQuizController::class, 'index'])->name('quizzes.index');
+        Route::get('/courses/{course}/lessons/{lesson}/quiz/create', [App\Http\Controllers\Instructor\ManageQuizController::class, 'create'])->name('quizzes.create');
+        Route::post('/courses/{course}/lessons/{lesson}/quiz', [App\Http\Controllers\Instructor\ManageQuizController::class, 'store'])->name('quizzes.store');
+        Route::get('/courses/{course}/lessons/{lesson}/quiz/{quiz}/edit', [App\Http\Controllers\Instructor\ManageQuizController::class, 'edit'])->name('quizzes.edit');
+        Route::put('/courses/{course}/lessons/{lesson}/quiz/{quiz}', [App\Http\Controllers\Instructor\ManageQuizController::class, 'update'])->name('quizzes.update');
+        Route::delete('/courses/{course}/lessons/{lesson}/quiz/{quiz}', [App\Http\Controllers\Instructor\ManageQuizController::class, 'destroy'])->name('quizzes.destroy');
+        Route::get('/courses/{course}/lessons/{lesson}/quiz/{quiz}/results', [App\Http\Controllers\Instructor\ManageQuizController::class, 'results'])->name('quizzes.results');
+
+        // Student Progress
+        Route::get('/students', [App\Http\Controllers\Instructor\StudentProgressController::class, 'index'])->name('students.index');
+        Route::get('/students/{student}', [App\Http\Controllers\Instructor\StudentProgressController::class, 'show'])->name('students.show');
+        Route::get('/students/{student}/course/{course}', [App\Http\Controllers\Instructor\StudentProgressController::class, 'courseProgress'])->name('students.course');
+
+        // Analytics
+        Route::get('/analytics/course/{course}', [App\Http\Controllers\Instructor\AnalyticsController::class, 'course'])->name('analytics.course');
     });
 
     // ============================================

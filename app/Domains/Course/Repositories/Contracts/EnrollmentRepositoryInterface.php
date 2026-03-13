@@ -2,21 +2,41 @@
 
 namespace App\Domains\Course\Repositories\Contracts;
 
-use App\Domains\Course\Models\Enrollment;
+use App\Domains\Discussion\Models\Discussion;
+use App\Domains\Discussion\Models\DiscussionReply;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
-use Illuminate\Database\Eloquent\Collection;
 
-interface EnrollmentRepositoryInterface
+interface DiscussionRepositoryInterface
 {
-    public function findById(int $id): ?Enrollment;
-    public function getUserEnrollment(int $userId, int $courseId): ?Enrollment;
-    public function getUserEnrollments(int $userId, string $status = null): LengthAwarePaginator;
-    public function getCourseEnrollments(int $courseId, string $status = null): LengthAwarePaginator;
-    public function create(int $userId, int $courseId, array $data = []): Enrollment;
-    public function update(Enrollment $enrollment, array $data): bool;
-    public function delete(Enrollment $enrollment): bool;
-    public function complete(Enrollment $enrollment): bool;
-    public function updateProgress(Enrollment $enrollment, int $lessonId): void;
-    public function issueCertificate(Enrollment $enrollment): ?string;
+    public function findById(int $id): ?Discussion;
+
+    public function getByCourse(int $courseId, array $filters = []): LengthAwarePaginator;
+
+    public function getByLesson(int $lessonId, array $filters = []): LengthAwarePaginator;
+
+    public function getUserDiscussions(int $userId): LengthAwarePaginator;
+
+    public function search(string $keyword, array $filters = []): LengthAwarePaginator;
+
+    public function create(array $data): Discussion;
+
+    public function update(Discussion $discussion, array $data): bool;
+
+    public function delete(Discussion $discussion): bool;
+
+    public function pin(Discussion $discussion): bool;
+
+    public function unpin(Discussion $discussion): bool;
+
+    public function lock(Discussion $discussion): bool;
+
+    public function unlock(Discussion $discussion): bool;
+
+    public function incrementViews(Discussion $discussion): void;
+
+    public function addReply(Discussion $discussion, array $data): DiscussionReply;
+
+    public function markAsSolution(DiscussionReply $reply): bool;
+
     public function getStats(int $courseId): array;
 }
