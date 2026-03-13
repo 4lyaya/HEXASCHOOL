@@ -1,29 +1,34 @@
 <?php
 
-namespace App\Domains\Course\Models;
+namespace App\Domains\Course\Services;
 
 use App\Domains\Course\Models\Enrollment;
 use App\Domains\Course\Models\Lesson;
 use App\Domains\Course\Models\LessonProgress;
-use App\Domains\User\Models\User;
+use App\Domains\Course\Repositories\Contracts\LessonProgressRepositoryInterface;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class ProgressService
 {
+    public function __construct(
+        private LessonProgressRepositoryInterface $lessonProgressRepository
+    ) {}
+
     /**
      * Get or create lesson progress
      */
     public function getOrCreateProgress(Enrollment $enrollment, Lesson $lesson): LessonProgress
     {
-        return LessonProgress::firstOrCreate([
-            'user_id' => $enrollment->user_id,
-            'course_id' => $enrollment->course_id,
-            'lesson_id' => $lesson->id,
-            'enrollment_id' => $enrollment->id,
-        ], [
-            'status' => 'not_started',
-            'progress_percentage' => 0,
-        ]);
+        return $this->lessonProgressRepository->findByUserAndLesson($enrollment->user_id, $lesson->id)
+            ?? $this->lessonProgressRepository->create([
+                'user_id' => $enrollment->user_id,
+                'course_id' => $enrollment->course_id,
+                'lesson_id' => $lesson->id,
+                'enrollment_id' => $enrollment->id,
+                'status' => 'not_started',
+                'progress_percentage' => 0,
+            ]);
     }
 
     /**
@@ -32,7 +37,12 @@ class ProgressService
     public function markLessonStarted(Enrollment $enrollment, Lesson $lesson): LessonProgress
     {
         $progress = $this->getOrCreateProgress($enrollment, $lesson);
-        $progress->markAsStarted();
+
+        if ($progress->status === 'not_started') {
+            $this->lessonProgressRepository->update($progress, [
+                'status' => 'in_progress'
+            ]);
+        }
 
         return $progress;
     }
@@ -45,23 +55,41 @@ class ProgressService
         $progress = $this->getOrCreateProgress($enrollment, $lesson);
 
         if ($progress->status !== 'completed') {
-            $progress->markAsCompleted();
+            $this->lessonProgressRepository->markAsCompleted($enrollment->id, $lesson->id);
+
+            // Update enrollment progress
+            $enrollment->refresh();
         }
 
-        return $progress;
+        return $progress->fresh();
     }
 
     /**
      * Update video progress
      */
-    public function updateVideoProgress(
-        Enrollment $enrollment,
-        Lesson $lesson,
-        int $currentTime,
-        int $duration
-    ): LessonProgress {
+    public function updateVideoProgress(Enrollment $enrollment, Lesson $lesson, int $currentTime, int $duration): LessonProgress
+    {
         $progress = $this->getOrCreateProgress($enrollment, $lesson);
-        $progress->updateVideoProgress($currentTime, $duration);
+
+        $percentage = $duration > 0 ? min(round(($currentTime / $duration) * 100), 99) : 0;
+
+        $data = [
+            'video_current_time' => $currentTime,
+            'progress_percentage' => $percentage,
+            'last_position_seconds' => $currentTime,
+        ];
+
+        if ($percentage > 0 && $progress->status === 'not_started') {
+            $data['status'] = 'in_progress';
+        }
+
+        if ($percentage >= 90 && $progress->status !== 'completed') {
+            // Auto-complete if watched 90%
+            $this->lessonProgressRepository->markAsCompleted($enrollment->id, $lesson->id);
+            return $progress->fresh();
+        }
+
+        $this->lessonProgressRepository->update($progress, $data);
 
         return $progress;
     }
@@ -69,16 +97,30 @@ class ProgressService
     /**
      * Update quiz progress
      */
-    public function updateQuizProgress(
-        Enrollment $enrollment,
-        Lesson $lesson,
-        int $score,
-        bool $passed
-    ): LessonProgress {
+    public function updateQuizProgress(Enrollment $enrollment, Lesson $lesson, int $score, bool $passed): LessonProgress
+    {
         $progress = $this->getOrCreateProgress($enrollment, $lesson);
-        $progress->updateQuizProgress($score, $passed);
 
-        return $progress;
+        $data = [
+            'quiz_score' => $score,
+            'quiz_passed' => $passed,
+            'quiz_attempts' => ($progress->quiz_attempts ?? 0) + 1,
+        ];
+
+        if ($passed) {
+            $data['status'] = 'completed';
+            $data['progress_percentage'] = 100;
+            $data['completed_at'] = now();
+
+            $this->lessonProgressRepository->update($progress, $data);
+            $this->lessonProgressRepository->markAsCompleted($enrollment->id, $lesson->id);
+        } else {
+            $data['progress_percentage'] = $score;
+            $data['status'] = 'in_progress';
+            $this->lessonProgressRepository->update($progress, $data);
+        }
+
+        return $progress->fresh();
     }
 
     /**
@@ -86,20 +128,15 @@ class ProgressService
      */
     public function getLessonProgress(Enrollment $enrollment, Lesson $lesson): ?LessonProgress
     {
-        return LessonProgress::where('enrollment_id', $enrollment->id)
-            ->where('lesson_id', $lesson->id)
-            ->first();
+        return $this->lessonProgressRepository->findByUserAndLesson($enrollment->user_id, $lesson->id);
     }
 
     /**
-     * Get all lesson progress for enrollment
+     * Get all progress for enrollment
      */
     public function getAllProgress(Enrollment $enrollment)
     {
-        return LessonProgress::where('enrollment_id', $enrollment->id)
-            ->with('lesson')
-            ->get()
-            ->keyBy('lesson_id');
+        return $this->lessonProgressRepository->getByEnrollment($enrollment->id);
     }
 
     /**
@@ -108,30 +145,26 @@ class ProgressService
     public function getCourseProgressSummary(Enrollment $enrollment): array
     {
         $progress = $this->getAllProgress($enrollment);
-        $lessons = $enrollment->course->lessons()
-            ->where('is_published', true)
-            ->orderBy('sort_order')
-            ->get();
+        $lessons = $enrollment->course->lessons()->where('is_published', true)->get();
 
         $completed = 0;
         $inProgress = 0;
-        $notStarted = 0;
         $totalDuration = 0;
         $watchedDuration = 0;
 
         foreach ($lessons as $lesson) {
-            $p = $progress->get($lesson->id);
+            $p = $progress->firstWhere('lesson_id', $lesson->id);
 
             if (!$p || $p->status === 'not_started') {
-                $notStarted++;
+                continue;
             } elseif ($p->status === 'completed') {
                 $completed++;
                 $totalDuration += $lesson->duration_minutes;
                 $watchedDuration += $lesson->duration_minutes;
-            } elseif ($p->status === 'in_progress' || $p->status === 'almost_completed') {
+            } elseif (in_array($p->status, ['in_progress', 'almost_completed'])) {
                 $inProgress++;
                 $totalDuration += $lesson->duration_minutes;
-                $watchedDuration += $p->video_current_time ? ceil($p->video_current_time / 60) : 0;
+                $watchedDuration += ceil($p->video_current_time / 60);
             }
         }
 
@@ -139,7 +172,7 @@ class ProgressService
             'total_lessons' => $lessons->count(),
             'completed' => $completed,
             'in_progress' => $inProgress,
-            'not_started' => $notStarted,
+            'not_started' => $lessons->count() - $completed - $inProgress,
             'completion_percentage' => $lessons->count() > 0
                 ? round(($completed / $lessons->count()) * 100, 2)
                 : 0,
@@ -156,9 +189,13 @@ class ProgressService
      */
     public function resetLessonProgress(Enrollment $enrollment, Lesson $lesson): bool
     {
-        return LessonProgress::where('enrollment_id', $enrollment->id)
-            ->where('lesson_id', $lesson->id)
-            ->delete();
+        $progress = $this->getLessonProgress($enrollment, $lesson);
+
+        if ($progress) {
+            return $this->lessonProgressRepository->delete($progress);
+        }
+
+        return false;
     }
 
     /**
@@ -169,7 +206,11 @@ class ProgressService
         DB::beginTransaction();
 
         try {
-            LessonProgress::where('enrollment_id', $enrollment->id)->delete();
+            $progressList = $this->getAllProgress($enrollment);
+
+            foreach ($progressList as $progress) {
+                $this->lessonProgressRepository->delete($progress);
+            }
 
             $enrollment->update([
                 'completed_lesson_ids' => [],
@@ -178,24 +219,23 @@ class ProgressService
                 'status' => 'active',
                 'completed_at' => null,
                 'certificate_issued' => false,
-                'certificate_issued_at' => null,
-                'certificate_number' => null,
             ]);
 
             DB::commit();
             return true;
         } catch (\Exception $e) {
             DB::rollBack();
+            Log::error('Failed to reset progress: ' . $e->getMessage());
             throw $e;
         }
     }
 
     /**
-     * Get user's overall progress across all courses
+     * Get user overall progress
      */
-    public function getUserOverallProgress(User $user): array
+    public function getUserOverallProgress($user): array
     {
-        $enrollments = Enrollment::where('user_id', $user->id)
+        $enrollments = $user->enrollments()
             ->whereIn('status', ['active', 'completed'])
             ->get();
 

@@ -4,10 +4,35 @@ const path = require("path");
 const ROOT = "./";
 
 const STRUCTURE = {
-    // "App": { path: "app" },
+    // Folders
+    "App": { path: "app" },
+    "Bootstrap": { path: "bootstrap" },
+    "Config": { path: "config" },
     "Database": { path: "database" },
-    // "Resources": { path: "resources" },
-    // "Routes": { path: "routes" }
+    "Public": { path: "public" },
+    "Resources": { path: "resources" },
+    "Routes": { path: "routes" },
+    "Storage": { path: "storage" },
+    "Tests": { path: "tests" },
+    // "Vendor": { path: "vendor" },
+    // "Node Modules": { path: "node_modules" },
+
+    // Root Files
+    "Artisan": { path: "artisan" },
+    "PHPUnit": { path: "phpunit.xml" },
+    "Composer JSON": { path: "composer.json" },
+    "Composer Lock": { path: "composer.lock" },
+    "Package JSON": { path: "package.json" },
+    "Package Lock": { path: "package-lock.json" },
+    "PostCSS Config": { path: "postcss.config.js" },
+    "Tailwind Config": { path: "tailwind.config.js" },
+    "Vite Config": { path: "vite.config.js" },
+    "README": { path: "README.md" },
+    "README API": { path: "README.api.md" },
+    "README Dev": { path: "README.dev.md" },
+    "Changelog": { path: "CHANGELOG.md" },
+    "Contributing": { path: "CONTRIBUTING.md" },
+    "License": { path: "LICENSE" }
 };
 
 const IGNORE = /node_modules|\.git|vendor|\.idea|\.vscode|\.DS_Store|Thumbs\.db/;
@@ -144,7 +169,7 @@ for (const [key, config] of Object.entries(STRUCTURE)) {
 }
 
 // Simpan hasil ke file JSON
-const outputFile = "laravel-full-structure.json";
+const outputFile = "laravel-all-structure.json";
 fs.writeFileSync(outputFile, JSON.stringify(output, null, 2), "utf8");
 
 console.log(`\n🎉 Selesai! Struktur lengkap folder 'app' beserta konten file telah disimpan ke: ${outputFile}`);

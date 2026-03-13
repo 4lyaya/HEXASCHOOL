@@ -16,7 +16,7 @@ class QuizAttemptRequest extends FormRequest
         return [
             'answers' => ['required', 'array'],
             'answers.*' => ['required'],
-            'time_taken_seconds' => ['nullable', 'integer', 'min:0'],
+            'time_taken' => ['nullable', 'integer', 'min:0'],
         ];
     }
 
