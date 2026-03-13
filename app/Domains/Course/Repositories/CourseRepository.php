@@ -14,7 +14,15 @@ class CourseRepository implements CourseRepositoryInterface
     public function findById(int $id): ?Course
     {
         return Cache::remember('course.' . $id, 3600, function () use ($id) {
-            return Course::with(['track', 'instructor', 'sections'])->find($id);
+            return Course::with([
+                'track',
+                'instructor',
+                'sections' => function ($query) {
+                    $query->orderBy('sort_order')->with(['lessons' => function ($q) {
+                        $q->orderBy('sort_order')->where('is_published', true);
+                    }]);
+                }
+            ])->find($id);
         });
     }
 

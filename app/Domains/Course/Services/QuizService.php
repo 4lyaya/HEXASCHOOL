@@ -135,8 +135,8 @@ class QuizService
             $attempt->answers = $answers;
             $attempt->time_taken_seconds = $timeTaken;
 
-            // Calculate score
-            $this->calculateScore($attempt);
+            // Hitung score berdasarkan bobot soal
+            $this->calculateWeightedScore($attempt);
 
             $attempt->completed_at = now();
             $attempt->save();
@@ -153,18 +153,9 @@ class QuizService
 
             DB::commit();
 
-            Log::info('Quiz attempt submitted', [
-                'attempt_id' => $attempt->id,
-                'user_id' => $attempt->user_id,
-                'quiz_id' => $attempt->quiz_id,
-                'score' => $attempt->score,
-                'passed' => $attempt->passed
-            ]);
-
             return $attempt->fresh();
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error('Quiz submission failed: ' . $e->getMessage());
             throw $e;
         }
     }
@@ -172,14 +163,15 @@ class QuizService
     /**
      * Calculate score for attempt
      */
-    private function calculateScore(QuizAttempt $attempt): void
+    private function calculateWeightedScore(QuizAttempt $attempt): void
     {
         $questions = $attempt->questions ?? [];
         $answers = $attempt->answers ?? [];
+        $quiz = $attempt->quiz;
 
-        $correctCount = 0;
         $totalPoints = 0;
         $earnedPoints = 0;
+        $correctCount = 0;
         $correctAnswers = [];
 
         foreach ($questions as $index => $question) {
@@ -189,7 +181,11 @@ class QuizService
             $userAnswer = $answers[$index] ?? null;
             $correctAnswer = $question['correct_answer'] ?? null;
 
-            $isCorrect = $this->isAnswerCorrect($question['type'] ?? 'multiple_choice', $userAnswer, $correctAnswer);
+            $isCorrect = $this->isAnswerCorrect(
+                $question['type'] ?? 'multiple_choice',
+                $userAnswer,
+                $correctAnswer
+            );
 
             if ($isCorrect) {
                 $correctCount++;
@@ -203,7 +199,7 @@ class QuizService
         $attempt->correct_count = $correctCount;
         $attempt->incorrect_count = $attempt->total_questions - $correctCount;
         $attempt->score = $totalPoints > 0 ? round(($earnedPoints / $totalPoints) * 100, 2) : 0;
-        $attempt->passed = $attempt->score >= $attempt->quiz->passing_score;
+        $attempt->passed = $attempt->score >= ($quiz->passing_score ?? 70);
         $attempt->correct_answers = $correctAnswers;
     }
 

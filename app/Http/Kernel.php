@@ -53,5 +53,7 @@ class Kernel extends HttpKernel
         'track.selected' => \App\Http\Middleware\TrackSelectedMiddleware::class,
         'user.active' => \App\Http\Middleware\CheckUserStatus::class, // Alias baru
         'locale' => \App\Http\Middleware\SetLocaleMiddleware::class, // Alias baru
+        'api.rate' => \App\Http\Middleware\ApiRateLimit::class,
+        'throttle.api' => \Illuminate\Routing\Middleware\ThrottleRequests::class . ':api',
     ];
 }

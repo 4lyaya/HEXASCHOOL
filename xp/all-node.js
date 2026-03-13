@@ -32,7 +32,10 @@ const STRUCTURE = {
     "README Dev": { path: "README.dev.md" },
     "Changelog": { path: "CHANGELOG.md" },
     "Contributing": { path: "CONTRIBUTING.md" },
-    "License": { path: "LICENSE" }
+    "License": { path: "LICENSE" },
+    "Env": { path: ".env" },
+    "Env Testing": { path: ".env.testing" },
+    "Env example": { path: ".env.example" },
 };
 
 const IGNORE = /node_modules|\.git|vendor|\.idea|\.vscode|\.DS_Store|Thumbs\.db/;
@@ -152,7 +155,7 @@ function processDirectory(dirPath, name) {
 
 // --- Eksekusi Utama ---
 const output = {
-    project: "Laravel App Directory Structure",
+    project: "Laravel All Directory Structure",
     generated_at: new Date().toISOString(),
     root_path: path.resolve(ROOT),
     structure: {}
@@ -172,7 +175,7 @@ for (const [key, config] of Object.entries(STRUCTURE)) {
 const outputFile = "laravel-all-structure.json";
 fs.writeFileSync(outputFile, JSON.stringify(output, null, 2), "utf8");
 
-console.log(`\n🎉 Selesai! Struktur lengkap folder 'app' beserta konten file telah disimpan ke: ${outputFile}`);
+console.log(`\n🎉 Selesai! Struktur lengkap folder 'all' beserta konten file telah disimpan ke: ${outputFile}`);
 console.log("\n📁 Struktur yang termasuk dalam output:");
 Object.keys(output.structure).forEach(key => {
     console.log(`   • ${key}`);

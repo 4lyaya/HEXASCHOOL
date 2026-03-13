@@ -127,4 +127,44 @@ class User extends Authenticatable
 
         return substr($initials, 0, 2);
     }
+
+    /**
+     * Get the discussions created by the user.
+     */
+    public function discussions()
+    {
+        return $this->hasMany(\App\Domains\Discussion\Models\Discussion::class);
+    }
+
+    /**
+     * Get the replies posted by the user.
+     */
+    public function replies()
+    {
+        return $this->hasMany(\App\Domains\Discussion\Models\DiscussionReply::class);
+    }
+
+    /**
+     * Get the certificates earned by the user.
+     */
+    public function certificates()
+    {
+        return $this->hasMany(\App\Domains\Course\Models\Certificate::class);
+    }
+
+    /**
+     * Get notification preferences for the user.
+     */
+    public function notificationPreferences()
+    {
+        return $this->hasOne(\App\Domains\Notification\Models\NotificationPreference::class);
+    }
+
+    /**
+     * Get notification preferences or create default.
+     */
+    public function getNotificationPreferencesAttribute()
+    {
+        return $this->notificationPreferences()->firstOrCreate([]);
+    }
 }
